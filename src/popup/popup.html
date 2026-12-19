@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anchor</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark">⚓</span>
+        <div>
+          <div class="brand-name">Anchor</div>
+          <div class="brand-sub" id="status-sub">Personal focus companion</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="btn-open-hub" title="Open full dashboard">Hub ↗</button>
+    </header>
+
+    <section class="tab-pill" id="tab-status-card">
+      <span class="status-dot" id="tab-dot"></span>
+      <div class="tab-info">
+        <div class="tab-title" id="tab-title">Checking current tab…</div>
+        <div class="tab-detail" id="tab-detail"></div>
+      </div>
+      <button class="mini-btn" id="btn-nudge-now" style="display:none;" title="Trigger companion check-in now">Nudge</button>
+    </section>
+
+    <section class="section">
+      <label class="label" for="intention-input">Today's intention</label>
+      <div class="intention-row">
+        <input
+          id="intention-input"
+          class="input"
+          type="text"
+          placeholder="One thing you'd feel good finishing today…"
+          maxlength="120"
+        />
+        <button class="save-btn" id="btn-save-intention">Save</button>
+      </div>
+      <div class="saved-hint" id="intention-hint"></div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="stat-redirects">0</div>
+        <div class="stat-lbl">Redirects</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-reclaimed">0m</div>
+        <div class="stat-lbl">Reclaimed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-streak">0d</div>
+        <div class="stat-lbl">Streak</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-row">
+        <span class="label">Jump into something real</span>
+        <span class="ai-badge" id="ai-mode-badge">Local Coach</span>
+      </div>
+      <div class="swaps-list" id="swaps-list"></div>
+    </section>
+
+    <footer class="footer">
+      <button class="footer-btn" id="btn-pause">Pause 15m</button>
+      <button class="footer-btn" id="btn-sanctuary">Focus Sanctuary</button>
+      <button class="footer-btn" id="btn-settings">Settings</button>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

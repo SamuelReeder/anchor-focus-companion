@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Anchor Extension Runtime Tests</title>
+</head>
+<body>
+  <pre id="results">Running tests...</pre>
+  <script src="../src/content/overlay.js"></script>
+  <script type="module">
+    import { DEFAULT_PILLARS, DEFAULT_SITES, DEFAULT_SETTINGS, DEFAULT_PROFILE, DEFAULT_MEMORY } from "../src/shared/defaults.js";
+    import { classifyPage, matchAlignedKeywords } from "../src/shared/classifier.js";
+    import { buildLocalCoaching, rankSwaps, detectTrigger, respondLocallyToUser } from "../src/shared/local-coach.js";
+
+    const out = [];
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) {
+      if (cond) {
+        passed++;
+        out.push(`PASS: ${msg}`);
+      } else {
+        failed++;
+        out.push(`FAIL: ${msg}`);
+      }
+    }
+
+    try {
+      // 1. Short-form YouTube Shorts fast detection
+      const shorts = classifyPage({
+        url: "https://www.youtube.com/shorts/abc123",
+        title: "Funny cat clip - YouTube",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(shorts.status === "monitored" && shorts.category === "short_form" && shorts.timings.graceSec === 45,
+        "YouTube Shorts classified as fast short_form (45s grace)");
+
+      // 2. Smart aligned YouTube video (Chess lecture)
+      const chessVid = classifyPage({
+        url: "https://www.youtube.com/watch?v=xyz",
+        title: "How to Win Every Endgame - Daniel Naroditsky - YouTube",
+        channel: "Daniel Naroditsky",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(chessVid.status === "aligned" && chessVid.pillarId === "chess",
+        "Chess lecture on YouTube automatically allowed as aligned (chess)");
+
+      // 3. Smart aligned YouTube video (AI coding)
+      const aiVid = classifyPage({
+        url: "https://www.youtube.com/watch?v=ai123",
+        title: "Build an AI Agent in Python from Scratch - YouTube",
+        channel: "Tech Dev",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(aiVid.status === "aligned" && aiVid.pillarId === "ai-building",
+        "AI coding tutorial on YouTube automatically allowed as aligned (ai-building)");
+
+      // 4. Word-boundary protection: "wait" does NOT falsely match "ai"
+      const nonAi = matchAlignedKeywords("Wait until you see this crazy prank", DEFAULT_PILLARS);
+      assert(nonAi === null, "Short keyword 'ai' respects word boundaries (does not match 'wait')");
+
+      // 5. Lichess productive domain auto-aligned
+      const lichess = classifyPage({
+        url: "https://lichess.org/training",
+        title: "Puzzles • lichess.org",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(lichess.status === "aligned" && lichess.pillarId === "chess",
+        "Lichess recognized as aligned chess pillar");
+
+      // 6. X/Twitter impulse loop tightens grace period
+      const now = Date.now();
+      const impulseMem = {
+        ...DEFAULT_MEMORY,
+        recentVisits: [
+          { domain: "x.com", at: now - 10 * 60 * 1000 },
+          { domain: "x.com", at: now - 25 * 60 * 1000 },
+          { domain: "instagram.com", at: now - 40 * 60 * 1000 }
+        ]
+      };
+      const xImpulse = classifyPage({
+        url: "https://x.com/home",
+        title: "Home / X",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: impulseMem
+      });
+      assert(xImpulse.status === "monitored" && xImpulse.isImpulseLoop === true && xImpulse.timings.graceSec < 120,
+        "Impulse loop (3+ recent visits) detected and shortens grace period on X");
+
+      // 7. Swap ranker returns 3 diverse pillars
+      const swaps = rankSwaps(DEFAULT_PILLARS, DEFAULT_MEMORY, { category: "short_form" });
+      const uniquePillars = new Set(swaps.map((s) => s.pillarId));
+      assert(swaps.length === 3 && uniquePillars.size === 3,
+        "Swap ranker returns 3 diverse productive swaps across pillars");
+
+      // 8. Local coach builds contextual Stage 1, 2, 3 nudges referencing daily intention
+      const prof = { ...DEFAULT_PROFILE, name: "Sam", dailyIntention: "Ship my AI chess helper" };
+      const c2 = buildLocalCoaching({
+        stage: 2,
+        context: { siteLabel: "YouTube Shorts", category: "short_form", activeSec: 90, shortsCount: 5, impulseCount: 2 },
+        profile: prof,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(c2.trigger.code === "shorts_binge" && c2.headline.length > 0 && c2.message.includes("Sam"),
+        "Stage 2 local coach personalizes shorts binge message with user's name");
+
+      const c3 = buildLocalCoaching({
+        stage: 3,
+        context: { siteLabel: "X (Twitter)", category: "feed", activeSec: 420, impulseCount: 4, isImpulseLoop: true },
+        profile: prof,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: DEFAULT_MEMORY
+      });
+      assert(c3.headline.length > 0 && c3.message.length > 20,
+        "Stage 3 breathing reset coaching generated cleanly");
+
+      // 9. Local reflection responder handles fatigue & intentional DMs
+      const tiredReply = respondLocallyToUser("honestly I'm really tired right now", { siteLabel: "X (Twitter)" }, prof, DEFAULT_PILLARS, DEFAULT_MEMORY);
+      assert(tiredReply.reply.toLowerCase().includes("fried") || tiredReply.reply.toLowerCase().includes("book"),
+        "Reflection responder gives empathetic low-energy advice when user is tired");
+
+      const dmReply = respondLocallyToUser("just checking 1 DM from a friend", { siteLabel: "Instagram" }, prof, DEFAULT_PILLARS, DEFAULT_MEMORY);
+      assert(dmReply.allowQuickMinutes === 3,
+        "Reflection responder grants mindful 3-min window for specific DM check");
+
+      // 10. Shadow DOM overlay renders Stage 1, 2, 3 without errors
+      window.__ANCHOR_OVERLAY__.showStage1(c2, {});
+      let shadow = document.getElementById("anchor-companion-shadow-host")?.shadowRoot;
+      assert(Boolean(shadow?.querySelector(".anchor-pill")), "Shadow DOM Stage 1 pill rendered");
+
+      window.__ANCHOR_OVERLAY__.showStage2(c2, {});
+      assert(Boolean(shadow?.querySelector(".anchor-card")), "Shadow DOM Stage 2 companion card rendered");
+
+      window.__ANCHOR_OVERLAY__.showStage3(c3, {});
+      assert(Boolean(shadow?.querySelector(".anchor-breath-ring")), "Shadow DOM Stage 3 breathing ring rendered");
+      window.__ANCHOR_OVERLAY__.clear();
+      assert(shadow?.getElementById("anchor-mount")?.innerHTML === "", "Shadow DOM overlay clears cleanly");
+
+    } catch (err) {
+      failed++;
+      out.push(`CRASH: ${err?.stack || err}`);
+    }
+
+    document.getElementById("results").textContent =
+      out.join("\n") + `\n\nSUMMARY: ${passed} passed, ${failed} failed`;
+  </script>
+</body>
+</html>

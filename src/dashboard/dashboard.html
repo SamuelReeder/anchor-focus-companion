@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anchor — Personal Focus Companion</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-badge">⚓</span>
+        <div>
+          <div class="brand-title">Anchor</div>
+          <div class="brand-sub">Focus Companion</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="sidebar-nav">
+        <button class="nav-item active" data-tab="today"><span>✦</span> Today & Insights</button>
+        <button class="nav-item" data-tab="focus"><span>◎</span> Focus Sanctuary</button>
+        <button class="nav-item" data-tab="goals"><span>♟</span> Goals & Launchpads</button>
+        <button class="nav-item" data-tab="sites"><span>⌖</span> Sites & Sensitivity</button>
+        <button class="nav-item" data-tab="brain"><span>⚡</span> Voice & AI Brain</button>
+        <button class="nav-item" data-tab="ios"><span>📱</span> iOS Companion</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="mode-pill" id="sidebar-ai-pill">Local Adaptive Coach</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="toast" id="toast"></div>
+
+      <!-- TAB 1: TODAY & OVERVIEW -->
+      <section class="panel active" id="panel-today">
+        <header class="panel-header">
+          <div>
+            <h1 id="welcome-heading">Welcome back</h1>
+            <p class="subtitle">Anchor works quietly alongside you — brief breaks are fine, autopilot loops get a gentle tap on the shoulder.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-go-focus">Start a Focus Sprint →</button>
+        </header>
+
+        <div class="card profile-banner">
+          <div class="grid-2">
+            <div class="field">
+              <label>Your name / nickname (optional)</label>
+              <input type="text" id="prof-name" class="input" placeholder="e.g. Sam" maxlength="40" />
+            </div>
+            <div class="field">
+              <label>Today's main intention</label>
+              <input type="text" id="prof-intention" class="input" placeholder="e.g. Build one AI feature + 10 Lichess puzzles + 15 pages" maxlength="140" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px;">
+            <label>Your North Star (why this matters to you)</label>
+            <input type="text" id="prof-northstar" class="input" maxlength="220" />
+          </div>
+          <div class="row-end" style="margin-top:12px;">
+            <button class="btn btn-primary" id="btn-save-profile">Save Personal Profile</button>
+          </div>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-card">
+            <div class="metric-num" id="m-redirects">0</div>
+            <div class="metric-label">Redirects Today</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num accent-sage" id="m-reclaimed">0m</div>
+            <div class="metric-label">Est. Time Reclaimed</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num" id="m-focus">0m</div>
+            <div class="metric-label">Focus Sanctuary</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num accent-amber" id="m-brainrot">0m</div>
+            <div class="metric-label">Distracting Feeds</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num" id="m-streak">0d</div>
+            <div class="metric-label">Active Streak</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">Today's Wins & Redirects</h3>
+            <div id="wins-list" class="list-stack"></div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Pattern Insights</h3>
+            <p class="muted-sm" style="margin-bottom:12px;">Where your attention drifted today — Anchor uses this to adapt when it checks in.</p>
+            <div id="insights-box" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FOCUS SANCTUARY -->
+      <section class="panel" id="panel-focus">
+        <div class="sanctuary-wrap">
+          <div class="sanctuary-card">
+            <div class="sanctuary-top">
+              <span class="chip" id="focus-from-chip">Focus Sanctuary</span>
+              <select id="focus-pillar-select" class="select-sm"></select>
+            </div>
+
+            <h1 class="sanctuary-title" id="focus-title">Choose a calm, focused block</h1>
+            <p class="sanctuary-prompt" id="focus-prompt">
+              Step out of the feed. Pick one thing you want to move forward — a book, a chess endgame, a study block, or a small AI build step.
+            </p>
+
+            <div class="timer-display" id="focus-timer">15:00</div>
+
+            <div class="timer-controls">
+              <button class="btn btn-primary" id="btn-timer-toggle">Start Focus</button>
+              <button class="btn btn-ghost" id="btn-timer-plus5">+5 min</button>
+              <button class="btn btn-ghost" id="btn-timer-reset">Reset</button>
+            </div>
+
+            <div class="duration-presets">
+              <button class="pill-btn" data-mins="5">5m Quick Win</button>
+              <button class="pill-btn" data-mins="10">10m Reading</button>
+              <button class="pill-btn" data-mins="15">15m AI Build</button>
+              <button class="pill-btn" data-mins="25">25m Deep Study</button>
+            </div>
+
+            <div class="field" style="margin-top:22px; text-align:left;">
+              <label>Session scratchpad / takeaway (optional)</label>
+              <textarea id="focus-note" class="textarea" rows="3" placeholder="Jot down an idea, what you read, a chess pattern, or next step…"></textarea>
+            </div>
+
+            <div class="row-between" style="margin-top:16px;">
+              <span class="muted-sm" id="focus-elapsed-label">Elapsed: 0m</span>
+              <button class="btn btn-sage" id="btn-log-focus-win">✓ Done — Log This Win</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: GOALS & LAUNCHPADS -->
+      <section class="panel" id="panel-goals">
+        <header class="panel-header">
+          <div>
+            <h1>Goals & Launchpads</h1>
+            <p class="subtitle">Tell Anchor what you're actively working on. It recommends these swaps when you drift and automatically allows aligned YouTube videos.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-add-pillar">+ Add Pillar</button>
+        </header>
+
+        <div id="pillars-container" class="pillars-grid"></div>
+      </section>
+
+      <!-- TAB 4: SITES & SENSITIVITY -->
+      <section class="panel" id="panel-sites">
+        <header class="panel-header">
+          <div>
+            <h1>Sites & Sensitivity</h1>
+            <p class="subtitle">Brief intentional visits are fine. Tune how quickly Anchor checks in on feeds, Shorts, and late-night scrolling.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <h3 class="card-title">Intervention Rhythm</h3>
+          <div class="grid-3" style="margin-top:12px;">
+            <div class="field">
+              <label>Escalation sensitivity</label>
+              <select id="set-sensitivity" class="input">
+                <option value="gentle">Gentle (longer grace windows)</option>
+                <option value="balanced">Balanced (recommended)</option>
+                <option value="firm">Firm (faster nudges & resets)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Late-night wind-down hour (24h)</label>
+              <input type="number" id="set-latenight" class="input" min="18" max="23" />
+            </div>
+            <div class="field">
+              <label>Shorts / Reels swipe trigger</label>
+              <input type="number" id="set-shorts-threshold" class="input" min="2" max="15" />
+            </div>
+          </div>
+          <div class="row-between" style="margin-top:14px;">
+            <label class="checkbox-row">
+              <input type="checkbox" id="set-enabled" />
+              <span>Anchor monitoring active</span>
+            </label>
+            <button class="btn btn-primary" id="btn-save-settings">Save Rhythm Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom:14px;">
+            <div>
+              <h3 class="card-title">Monitored Sites</h3>
+              <p class="muted-sm">YouTube Shorts & Instagram Reels always use fast short-form timing. YouTube videos matching your goal keywords are automatically allowed.</p>
+            </div>
+          </div>
+
+          <div id="sites-list" class="sites-list"></div>
+
+          <div class="add-site-form">
+            <input type="text" id="new-site-domain" class="input" placeholder="Add domain (e.g. news.ycombinator.com)" />
+            <input type="text" id="new-site-label" class="input" placeholder="Display name (e.g. Hacker News)" />
+            <input type="number" id="new-site-grace" class="input" placeholder="Grace (sec)" value="120" min="15" max="900" style="max-width:120px;" />
+            <button class="btn btn-ghost" id="btn-add-site">+ Add Site</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: VOICE & AI BRAIN -->
+      <section class="panel" id="panel-brain">
+        <header class="panel-header">
+          <div>
+            <h1>Voice & AI Brain</h1>
+            <p class="subtitle">Works completely offline with Anchor's adaptive local engine — or plug in Gemini, OpenAI, Claude, or local Ollama for live conversational coaching.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <h3 class="card-title">Coaching Voice</h3>
+          <div class="voice-grid" id="voice-grid">
+            <button class="voice-card" data-voice="honest_friend">
+              <div class="voice-name">Honest Friend</div>
+              <div class="voice-desc">Warm, real, gently calls out scrolling loops without lecturing or preaching.</div>
+            </button>
+            <button class="voice-card" data-voice="supportive_coach">
+              <div class="voice-name">Supportive Coach</div>
+              <div class="voice-desc">Momentum-focused, encouraging, celebrates every pivot and streak.</div>
+            </button>
+            <button class="voice-card" data-voice="calm_reflective">
+              <div class="voice-name">Calm & Reflective</div>
+              <div class="voice-desc">Quiet, thoughtful questions that snap you out of autopilot.</div>
+            </button>
+            <button class="voice-card" data-voice="custom">
+              <div class="voice-name">Custom Persona</div>
+              <div class="voice-desc">Write your own coaching style or instructions for Anchor.</div>
+            </button>
+          </div>
+          <div class="field" id="custom-voice-wrap" style="margin-top:12px; display:none;">
+            <label>Custom coaching voice instructions</label>
+            <textarea id="custom-voice-prompt" class="textarea" rows="2" placeholder="e.g. Talk like a sharp chess coach and founder friend — direct, witty, zero fluff."></textarea>
+          </div>
+          <div class="row-end" style="margin-top:12px;">
+            <button class="btn btn-primary" id="btn-save-voice">Save Voice</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h3 class="card-title">Live AI Coaching (Optional Upgrade)</h3>
+              <p class="muted-sm">Your API key stays 100% locally in your browser storage. Automatic instant fallback to Local Coach if offline.</p>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="ai-enabled" />
+              <span>Enable Live AI</span>
+            </label>
+          </div>
+
+          <div class="grid-2" style="margin-top:14px;">
+            <div class="field">
+              <label>Provider</label>
+              <select id="ai-provider" class="input">
+                <option value="gemini">Google Gemini (fast & generous free tier)</option>
+                <option value="openai">OpenAI (GPT-4o mini / GPT-4.1 mini)</option>
+                <option value="anthropic">Anthropic Claude (Haiku / Sonnet)</option>
+                <option value="ollama">Local Ollama (100% private & free)</option>
+              </select>
+            </div>
+            <div class="field" id="ai-model-wrap">
+              <label>Model</label>
+              <input type="text" id="ai-model" class="input" placeholder="gemini-2.5-flash" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="field" id="ai-key-wrap">
+              <label>API Key</label>
+              <input type="password" id="ai-key" class="input" placeholder="Paste API key…" autocomplete="off" />
+            </div>
+            <div class="field" id="ai-ollama-wrap" style="display:none;">
+              <label>Ollama Base URL</label>
+              <input type="text" id="ai-ollama-url" class="input" placeholder="http://localhost:11434" />
+            </div>
+          </div>
+
+          <div class="row-between" style="margin-top:14px;">
+            <span class="muted-sm" id="ai-test-status"></span>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-ghost" id="btn-test-ai">Save & Test Connection</button>
+              <button class="btn btn-primary" id="btn-save-ai">Save AI Config</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h3 class="card-title">Anchor's Memory & Backup</h3>
+              <p class="muted-sm">Notes Anchor learned from your check-ins, plus JSON export/import.</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-ghost" id="btn-export-json">Export JSON</button>
+              <label class="btn btn-ghost" style="cursor:pointer;">
+                Import JSON
+                <input type="file" id="input-import-json" accept=".json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+          <div id="memory-notes-list" class="list-stack" style="margin-top:12px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: IOS COMPANION -->
+      <section class="panel" id="panel-ios">
+        <header class="panel-header">
+          <div>
+            <h1>iOS Companion (No Mac Required)</h1>
+            <p class="subtitle">Apple requires a Mac with Xcode to compile Safari iOS extensions — so Anchor gives you two paths: an instant 3-minute iPhone Shortcuts automation today, and a Safari-ready codebase for whenever you have Mac access.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <h3 class="card-title">Instant Setup: Honest-Friend iOS Automation (Works in Safari, X, Instagram, TikTok & YouTube)</h3>
+          <p class="muted-sm" style="margin-bottom:14px;">Using Apple's built-in <strong>Shortcuts</strong> app on iPhone, every time you open a distracting app or Safari loop, your phone gently asks what you're doing and offers 1-tap jumps into Lichess, Books/Kindle, or Notes.</p>
+
+          <ol class="ios-steps">
+            <li>Open the <strong>Shortcuts</strong> app on iPhone → tap the <strong>Automation</strong> tab → tap <strong>+</strong>.</li>
+            <li>Choose <strong>App</strong> → select <em>X, Instagram, TikTok, YouTube, Reddit</em> (and optionally Safari) → check <strong>Is Opened</strong> → choose <strong>Run Immediately</strong>.</li>
+            <li>Tap <strong>New Blank Automation</strong> → add action <strong>Choose from Menu</strong>.</li>
+            <li>Set the Prompt to something honest & personal, e.g.:<br/><code>Quick check — looking for something specific, or autopilot?</code></li>
+            <li>Add 4 menu items:
+              <ul>
+                <li><code>♟️ 5 Lichess puzzles</code> → add action <strong>Open App</strong> (Lichess) or <strong>Open URLs</strong> (<code>https://lichess.org/training</code>)</li>
+                <li><code>📖 Read 10 pages</code> → add action <strong>Open App</strong> (Books / Kindle)</li>
+                <li><code>⚡ Capture an AI idea</code> → add action <strong>Open App</strong> (Notes / ChatGPT / Claude)</li>
+                <li><code>⏱️ Quick intentional peek (2m)</code> → add action <strong>Start Timer</strong> for <em>2 minutes</em> (so iOS gently chimes when your quick peek is over!)</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Future Safari Web Extension (When You Have a Mac)</h3>
+          <p class="muted-sm" style="margin-bottom:10px;">
+            Anchor is already built on standard cross-browser WebExtension APIs with a ready-to-use <code>manifest.safari.json</code>. If you ever borrow or use a Mac with Xcode:
+          </p>
+          <pre class="code-block">cp manifest.safari.json manifest.json
+xcrun safari-web-extension-converter . --project-location ../AnchorSafari --app-name Anchor --ios-only</pre>
+          <p class="muted-sm" style="margin-top:10px;">Open the generated Xcode project, connect your iPhone, and hit Run to install Anchor directly into iOS Safari.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
