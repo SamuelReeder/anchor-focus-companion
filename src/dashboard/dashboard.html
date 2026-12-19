@@ -98,6 +98,24 @@
             <div id="insights-box" class="list-stack"></div>
           </div>
         </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h3 class="card-title">What Anchor Learned Automatically</h3>
+              <p class="muted-sm" id="learned-subtitle">Anchor quietly learns what you spend focused time on — no manual setup needed. Everything stays 100% local in your browser.</p>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <label class="checkbox-row">
+                <input type="checkbox" id="set-passive-learning" />
+                <span class="muted-sm">Auto-learn</span>
+              </label>
+              <button class="btn btn-ghost" id="btn-rescan-history">Scan 14-Day History</button>
+            </div>
+          </div>
+          <div id="learned-topics-row" class="topics-wrap"></div>
+          <div id="learned-destinations-list" class="list-stack" style="margin-top:12px;"></div>
+        </div>
       </section>
 
       <!-- TAB 2: FOCUS SANCTUARY -->

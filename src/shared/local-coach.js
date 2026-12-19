@@ -4,6 +4,7 @@
  */
 
 import { getTodayStats } from "./storage.js";
+import { buildLearnedSwaps, summarizeLearnedContext } from "./learner.js";
 
 function formatMinutes(sec) {
   const mins = Math.max(1, Math.round(sec / 60));
@@ -76,24 +77,39 @@ export function rankSwaps(pillars, memory, context = {}, now = new Date()) {
     }
   }
 
-  candidates.sort((a, b) => b.score - a.score);
+  // Blend in organically learned real-world swaps from the user's actual browsing!
+  const learnedSwaps = buildLearnedSwaps(memory, pillars, context, now);
+  const allCandidates = [
+    ...learnedSwaps.map((s) => ({ ...s, score: s.score + 12 })), // Prefer genuinely learned real activities!
+    ...candidates
+  ];
 
-  // Pick top 3 from distinct pillars first for balanced choice
+  allCandidates.sort((a, b) => b.score - a.score);
+
+  // Pick up to 2 distinct learned swaps + 1 complementary pillar/offline swap (3 distinct topics when possible)
   const picked = [];
-  const usedPillars = new Set();
-  for (const c of candidates) {
-    if (!usedPillars.has(c.pillarId)) {
+  const usedTopics = new Set();
+  const usedUrls = new Set();
+  let learnedCount = 0;
+
+  for (const c of allCandidates) {
+    if (c.learned && learnedCount >= 2) continue;
+    if (c.url && usedUrls.has(c.url)) continue;
+    if (!usedTopics.has(c.pillarId)) {
       picked.push(c);
-      usedPillars.add(c.pillarId);
+      usedTopics.add(c.pillarId);
+      if (c.url) usedUrls.add(c.url);
+      if (c.learned) learnedCount += 1;
       if (picked.length === 3) break;
     }
   }
   if (picked.length < 3) {
-    for (const c of candidates) {
-      if (!picked.some((p) => p.id === c.id)) {
-        picked.push(c);
-        if (picked.length === 3) break;
-      }
+    for (const c of allCandidates) {
+      if (picked.some((p) => p.id === c.id)) continue;
+      if (c.url && usedUrls.has(c.url)) continue;
+      picked.push(c);
+      if (c.url) usedUrls.add(c.url);
+      if (picked.length === 3) break;
     }
   }
   return picked;
@@ -229,6 +245,7 @@ export function buildLocalCoaching({ stage, context, profile, pillars, settings,
   }
 
   // Stage 2: rich personalized companion card
+  const learnedSummary = summarizeLearnedContext(memory);
   const cardTemplates = buildStage2Options({
     trigger,
     context,
@@ -237,7 +254,8 @@ export function buildLocalCoaching({ stage, context, profile, pillars, settings,
     intention,
     today,
     voice,
-    namePrefix
+    namePrefix,
+    learnedSummary
   });
   const chosen = pickFresh(cardTemplates, recentIds);
   return {
@@ -324,13 +342,17 @@ function buildStage1Options({ trigger, context, topSwap, intention, voice, nameP
   ];
 }
 
-function buildStage2Options({ trigger, context, topSwap, neglected, intention, today, voice, namePrefix }) {
+function buildStage2Options({ trigger, context, topSwap, neglected, intention, today, voice, namePrefix, learnedSummary }) {
   const site = context.siteLabel || "this feed";
   const mins = formatMinutes(context.activeSec);
   const swapLabel = topSwap ? topSwap.label.toLowerCase() : "something you'll actually feel good about";
-  const neglectedLine = neglected
-    ? `You haven't spent time on ${neglected.name} lately (${neglected.currentTarget || neglected.focusNote}).`
+  const topLearned = learnedSummary?.topDestinations?.[0];
+  const learnedLine = topLearned
+    ? `Lately you've been putting real focus into ${topLearned.title} — want to jump back into that?`
     : "";
+  const neglectedLine = learnedLine || (neglected
+    ? `You haven't spent time on ${neglected.name} lately (${neglected.currentTarget || neglected.focusNote}).`
+    : "");
   const momentumLine = today.redirects > 0
     ? `You've already redirected ${today.redirects} ${today.redirects === 1 ? "time" : "times"} today — keep that streak alive.`
     : "";
@@ -363,7 +385,7 @@ function buildStage2Options({ trigger, context, topSwap, neglected, intention, t
       {
         id: "s2_shorts_2",
         headline: "Break the swipe trance",
-        body: `Notice how fast ${mins} vanished on ${site}? Your brain wants stimulation, not numbness. Give it something actually interesting — ${swapLabel}. ${momentumLine}`.trim()
+        body: `${namePrefix}notice how fast ${mins} vanished on ${site}? Your brain wants stimulation, not numbness. Give it something actually interesting — ${swapLabel}. ${momentumLine}`.trim()
       }
     );
   }
@@ -406,7 +428,12 @@ function buildStage2Options({ trigger, context, topSwap, neglected, intention, t
     });
   }
 
-  // Always add voice-tailored general options so fresh messages are always available
+  // If a specific behavioral trigger produced tailored messages, return them so they aren't diluted by generic lines
+  if (list.length > 0) {
+    return list;
+  }
+
+  // Voice-tailored general options for steady time drift
   if (voice === "supportive_coach") {
     list.push(
       {

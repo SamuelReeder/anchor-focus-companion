@@ -89,5 +89,14 @@ export const ext = {
   },
   alarms: raw?.alarms,
   idle: raw?.idle,
-  permissions: raw?.permissions
+  permissions: raw?.permissions,
+  history: {
+    search: (query) => {
+      if (!raw?.history?.search) return Promise.resolve([]);
+      if (typeof globalThis.browser !== "undefined") {
+        return globalThis.browser.history.search(query);
+      }
+      return promisify(raw.history.search, raw.history)(query);
+    }
+  }
 };

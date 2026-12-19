@@ -43,7 +43,8 @@
     "storage",
     "tabs",
     "alarms",
-    "idle"
+    "idle",
+    "history"
   ],
   "host_permissions": [
     "https://generativelanguage.googleapis.com/*",

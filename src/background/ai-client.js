@@ -5,6 +5,7 @@
  */
 
 import { getTodayStats } from "../shared/storage.js";
+import { summarizeLearnedContext } from "../shared/learner.js";
 
 const VOICE_INSTRUCTIONS = {
   honest_friend:
@@ -51,12 +52,23 @@ function buildContextSummary({ stage, context, profile, pillars, memory, swaps, 
     .map((n) => `- "${n.text}"`)
     .join("\n");
 
+  const learned = summarizeLearnedContext(memory);
+  const learnedTopicsStr = learned.topTopics
+    .map((t) => `${t.name} (~${Math.max(1, Math.round(t.totalSec / 60))}m)`)
+    .join(", ");
+  const learnedDestsStr = learned.topDestinations
+    .slice(0, 5)
+    .map((d) => `- ${d.title} (${d.topicName}, ~${Math.max(1, Math.round(d.totalSec / 60))}m)`)
+    .join("\n");
+
   const lines = [
     `Current local time: ${timeStr}`,
     profile.name ? `User name: ${profile.name}` : "",
     profile.northStar ? `User's why / north star: ${profile.northStar}` : "",
     profile.dailyIntention ? `Today's intention: ${profile.dailyIntention}` : "Today's intention: (not set yet)",
     `User's growth pillars:\n${enabledPillars}`,
+    learnedTopicsStr ? `Organically observed focus themes (learned passively from their browsing): ${learnedTopicsStr}` : "",
+    learnedDestsStr ? `Specific things they've actually been spending focused time on lately:\n${learnedDestsStr}` : "",
     `Today so far: ${today.redirects} redirects taken, ~${today.reclaimedMin} mins reclaimed, ${Math.round((today.brainrotSec || 0) / 60)}m on distracting feeds, streak ${memory.streakDays || 0} days.`,
     recentNotes ? `Recent things the user told Anchor:\n${recentNotes}` : "",
     `Current situation:`,

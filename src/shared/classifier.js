@@ -28,7 +28,7 @@ export function domainMatches(host, ruleDomain) {
   return h === r || h.endsWith(`.${r}`);
 }
 
-export function matchAlignedKeywords(text, pillars) {
+export function matchAlignedKeywords(text, pillars, autoKeywords = []) {
   const hay = (text || "").toLowerCase();
   if (!hay.trim()) return null;
 
@@ -46,6 +46,16 @@ export function matchAlignedKeywords(text, pillars) {
       } else if (hay.includes(k)) {
         return { pillar, keyword: kw };
       }
+    }
+  }
+
+  for (const item of autoKeywords || []) {
+    const k = (item?.keyword || item || "").toString().trim().toLowerCase();
+    if (k.length < 4) continue;
+    const regex = new RegExp(`(^|[^a-z0-9])${escapeRegex(k)}([^a-z0-9]|$)`, "i");
+    if (regex.test(hay)) {
+      const matchedPillar = (pillars || []).find((p) => p.id === item.topicId) || null;
+      return { pillar: matchedPillar, keyword: k, learned: true };
     }
   }
 
@@ -171,17 +181,20 @@ export function classifyPage({ url, title = "", channel = "", sites = [], pillar
     const isWatchPage = domainMatches(host, "youtube.com") && path.startsWith("/watch");
     if (isWatchPage) {
       const cleanTitle = (title || "").replace(/\s*-\s*YouTube\s*$/i, "").trim();
-      const aligned = matchAlignedKeywords(`${cleanTitle} ${channel}`, pillars);
+      const autoKeywords = Object.values(memory?.learned?.autoKeywords || {}).filter((k) => k && k.score >= 4);
+      const aligned = matchAlignedKeywords(`${cleanTitle} ${channel}`, pillars, autoKeywords);
       if (aligned) {
         return {
           status: "aligned",
           domain: host,
           siteLabel: matchedSite.label || host,
           pillarId: aligned.pillar?.id || "studying",
-          pillarName: aligned.pillar?.name || "Learning",
+          pillarName: aligned.pillar?.name || (aligned.learned ? "Learned Interest" : "Learning"),
           matchedKeyword: aligned.keyword,
           reason: aligned.pillar
             ? `Aligned with ${aligned.pillar.name} ("${aligned.keyword}")`
+            : aligned.learned
+            ? `Matches your learned interest ("${aligned.keyword}")`
             : `Looks like intentional learning ("${aligned.keyword}")`
         };
       }

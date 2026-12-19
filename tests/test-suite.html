@@ -11,6 +11,14 @@
     import { DEFAULT_PILLARS, DEFAULT_SITES, DEFAULT_SETTINGS, DEFAULT_PROFILE, DEFAULT_MEMORY } from "../src/shared/defaults.js";
     import { classifyPage, matchAlignedKeywords } from "../src/shared/classifier.js";
     import { buildLocalCoaching, rankSwaps, detectTrigger, respondLocallyToUser } from "../src/shared/local-coach.js";
+    import {
+      recordObservedActivity,
+      bootstrapFromHistory,
+      buildLearnedSwaps,
+      muteLearnedDestination,
+      togglePinLearnedDestination,
+      getAutoAlignedKeywords
+    } from "../src/shared/learner.js";
 
     const out = [];
     let passed = 0;
@@ -153,6 +161,85 @@
       assert(Boolean(shadow?.querySelector(".anchor-breath-ring")), "Shadow DOM Stage 3 breathing ring rendered");
       window.__ANCHOR_OVERLAY__.clear();
       assert(shadow?.getElementById("anchor-mount")?.innerHTML === "", "Shadow DOM overlay clears cleanly");
+
+      // 11. Organic passive learning: learns real projects, filters noise, discovers new topics & keywords
+      const learnMem = JSON.parse(JSON.stringify(DEFAULT_MEMORY));
+      const ignoredNoise = recordObservedActivity(
+        learnMem,
+        { url: "https://mail.google.com/mail/u/0/#inbox", title: "Inbox - Gmail", durationSec: 300 },
+        DEFAULT_PILLARS,
+        DEFAULT_SITES
+      );
+      assert(ignoredNoise === false, "Passive learner ignores noise/utility domains like Gmail");
+
+      const ignoredDistraction = recordObservedActivity(
+        learnMem,
+        { url: "https://x.com/home", title: "Home / X", durationSec: 300 },
+        DEFAULT_PILLARS,
+        DEFAULT_SITES
+      );
+      assert(ignoredDistraction === false, "Passive learner never learns monitored brainrot feeds");
+
+      // Learns a GitHub repo and canonicalizes sub-pages to repo root
+      recordObservedActivity(
+        learnMem,
+        { url: "https://github.com/SamuelReeder/chess-engine/blob/main/src/eval.py", title: "eval.py · chess-engine - GitHub", durationSec: 240 },
+        DEFAULT_PILLARS,
+        DEFAULT_SITES
+      );
+      assert(Boolean(learnMem.learned.destinations["github.com/samuelreeder/chess-engine"]),
+        "Passive learner canonicalizes GitHub repo subpaths cleanly");
+
+      // Cold-start history scan discovers new topic (Music / Languages) & articles without manual setup!
+      const bootStats = bootstrapFromHistory(
+        learnMem,
+        [
+          { url: "https://www.wanikani.com/dashboard", title: "WaniKani Japanese Kanji Study", visitCount: 5, lastVisitTime: Date.now() - 3600000 },
+          { url: "https://paulgraham.com/greatwork.html", title: "How to Do Great Work", visitCount: 2, lastVisitTime: Date.now() - 7200000 },
+          { url: "https://www.amazon.com/gp/cart/view.html", title: "Shopping Cart", visitCount: 9, lastVisitTime: Date.now() }
+        ],
+        DEFAULT_PILLARS,
+        DEFAULT_SITES
+      );
+      assert(bootStats.learnedCount === 2 && Boolean(learnMem.learned.topics["languages"]),
+        "14-day history bootstrap learns real interests (including new topics like Languages) and skips Amazon cart");
+
+      // Auto-learned keywords allow aligned YouTube videos automatically!
+      for (let i = 0; i < 3; i++) {
+        recordObservedActivity(
+          learnMem,
+          { url: "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html", title: "Understanding Rust Ownership Borrow Checker", durationSec: 180 },
+          DEFAULT_PILLARS,
+          DEFAULT_SITES
+        );
+      }
+      const autoKws = getAutoAlignedKeywords(learnMem);
+      assert(autoKws.some((k) => k.keyword === "ownership" || k.keyword === "rust"),
+        "Auto-learned productive keywords extracted from focused reading");
+
+      const rustYt = classifyPage({
+        url: "https://www.youtube.com/watch?v=rust99",
+        title: "Rust Ownership Deep Dive - YouTube",
+        sites: DEFAULT_SITES,
+        pillars: DEFAULT_PILLARS,
+        settings: DEFAULT_SETTINGS,
+        memory: learnMem
+      });
+      assert(rustYt.status === "aligned",
+        "YouTube video matching organically learned keyword is automatically allowed as aligned");
+
+      // Blended rankSwaps prioritizes learned real-world swaps + supports pin & 1-click mute
+      const blended = rankSwaps(DEFAULT_PILLARS, learnMem, { category: "feed" });
+      assert(blended.some((s) => s.learned === true),
+        "rankSwaps seamlessly surfaces organically learned swaps without manual setup");
+
+      const pinRes = togglePinLearnedDestination(learnMem, "github.com/samuelreeder/chess-engine");
+      assert(pinRes === true, "Pinning a learned destination works");
+
+      muteLearnedDestination(learnMem, { key: "github.com/samuelreeder/chess-engine" });
+      const afterMute = buildLearnedSwaps(learnMem, DEFAULT_PILLARS);
+      assert(!afterMute.some((s) => s.learnedKey === "github.com/samuelreeder/chess-engine"),
+        "1-click 'Not a goal' mutes learned destination permanently");
 
     } catch (err) {
       failed++;

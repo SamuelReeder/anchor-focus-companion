@@ -286,6 +286,7 @@ export const DEFAULT_SITES = [
 
 export const DEFAULT_SETTINGS = {
   enabled: true,
+  passiveLearningEnabled: true,
   sensitivity: "balanced", // gentle | balanced | firm
   shortFormGraceSec: 45,
   shortFormNudgeSec: 95,
@@ -364,5 +365,13 @@ export const DEFAULT_MEMORY = {
   recentMessageIds: [],
   personalNotes: [], // { at, text, site } — things user told Anchor during check-ins
   streakDays: 0,
-  lastRedirectDay: ""
+  lastRedirectDay: "",
+  learned: {
+    destinations: {}, // { [key]: { key, url, domain, title, topicId, topicName, icon, totalSec, visitCount, days: [], hours: {}, lastSeenAt, pinned, dismissedCount } }
+    topics: {}, // { [topicId]: { id, name, icon, totalSec, visits, lastSeenAt } }
+    autoKeywords: {}, // { [keyword]: { keyword, topicId, score, lastSeenAt } }
+    mutedDomains: [],
+    mutedKeys: [],
+    lastHistoryScanAt: 0
+  }
 };

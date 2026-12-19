@@ -19,21 +19,55 @@ import {
 } from "../shared/storage.js";
 import { classifyPage } from "../shared/classifier.js";
 import { buildLocalCoaching, rankSwaps, respondLocallyToUser } from "../shared/local-coach.js";
+import {
+  recordObservedActivity,
+  bootstrapFromHistory,
+  summarizeLearnedContext,
+  muteLearnedDestination,
+  togglePinLearnedDestination
+} from "../shared/learner.js";
 import { generateAICoaching, generateAIReflection, testAIConnection } from "./ai-client.js";
 
 // Ephemeral per-tab tracking (in-memory during active browsing)
 const tabStates = new Map(); // tabId -> { domain, status, siteLabel, lastVisitRecordedAt, activeSec }
 
+async function runHistoryBootstrap(force = false) {
+  try {
+    const state = await loadAllState();
+    if (state.settings.passiveLearningEnabled === false) {
+      return { ok: true, skipped: true, learnedCount: 0, destinationsCount: 0 };
+    }
+    if (!force && state.memory.learned?.lastHistoryScanAt) {
+      return { ok: true, skipped: true, learnedCount: 0, destinationsCount: Object.keys(state.memory.learned.destinations || {}).length };
+    }
+    const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+    const historyItems = await ext.history.search({
+      text: "",
+      startTime: fourteenDaysAgo,
+      maxResults: 600
+    });
+    const stats = bootstrapFromHistory(state.memory, historyItems, state.pillars, state.sites);
+    await saveMemory(state.memory);
+    return { ok: true, ...stats, summary: summarizeLearnedContext(state.memory) };
+  } catch (err) {
+    console.warn("[Anchor] History bootstrap skipped:", err?.message || err);
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
 ext.runtime.onInstalled?.addListener(async (details) => {
   await initializeDefaultsIfMissing();
+  await runHistoryBootstrap(false);
   if (details.reason === "install") {
     const url = ext.runtime.getURL("src/dashboard/dashboard.html#welcome");
     ext.tabs.create({ url }).catch(() => {});
   }
 });
 
-// Ensure defaults exist on cold startup too
-initializeDefaultsIfMissing().catch(() => {});
+// Ensure defaults exist and bootstrap once on cold startup too
+initializeDefaultsIfMissing()
+  .then(() => runHistoryBootstrap(false))
+  .catch(() => {});
 
 function setTabBadge(tabId, status) {
   if (!tabId || tabId < 0) return;
@@ -128,7 +162,8 @@ async function handleClassifyPage(msg, sender) {
     settings: {
       shortsSwipeThreshold: state.settings.shortsSwipeThreshold,
       scrollBurstThreshold: state.settings.scrollBurstThreshold,
-      lateNightHour: state.settings.lateNightHour
+      lateNightHour: state.settings.lateNightHour,
+      passiveLearningEnabled: state.settings.passiveLearningEnabled !== false
     }
   };
 }
@@ -396,6 +431,47 @@ async function handleMessage(msg, sender) {
     case "HEARTBEAT":
       return handleHeartbeat(msg, sender);
 
+    case "OBSERVE_ACTIVITY": {
+      const state = await loadAllState();
+      if (state.settings.passiveLearningEnabled === false) return { ok: true, learned: false };
+      const added = recordObservedActivity(
+        state.memory,
+        {
+          url: msg.url,
+          title: msg.title,
+          channel: msg.channel,
+          durationSec: Math.min(180, Math.max(15, Number(msg.durationSec) || 45)),
+          visitWeight: msg.isFirstPing ? 1 : 0,
+          isAlignedYouTube: Boolean(msg.isAlignedYouTube)
+        },
+        state.pillars,
+        state.sites
+      );
+      if (added) await saveMemory(state.memory);
+      return { ok: true, learned: added };
+    }
+
+    case "RESCAN_HISTORY":
+      return runHistoryBootstrap(true);
+
+    case "MUTE_LEARNED": {
+      const state = await loadAllState();
+      muteLearnedDestination(state.memory, {
+        key: msg.key,
+        domain: msg.domain,
+        muteEntireDomain: Boolean(msg.muteEntireDomain)
+      });
+      await saveMemory(state.memory);
+      return { ok: true, summary: summarizeLearnedContext(state.memory) };
+    }
+
+    case "TOGGLE_PIN_LEARNED": {
+      const state = await loadAllState();
+      const pinned = togglePinLearnedDestination(state.memory, msg.key);
+      await saveMemory(state.memory);
+      return { ok: true, pinned, summary: summarizeLearnedContext(state.memory) };
+    }
+
     case "REQUEST_COACH":
       return handleRequestCoach(msg);
 
@@ -425,7 +501,7 @@ async function handleMessage(msg, sender) {
       } catch {
         // Ignore
       }
-      return { state, topSwaps, activeTabStatus };
+      return { state, topSwaps, activeTabStatus, learnedSummary: summarizeLearnedContext(state.memory) };
     }
 
     case "UPDATE_PROFILE": {

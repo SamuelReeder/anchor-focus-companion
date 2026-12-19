@@ -312,6 +312,42 @@
     .anchor-swap-meta {
       font-size: 12px;
       color: #999ea9;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .anchor-learned-tag {
+      font-size: 10.5px;
+      color: #9ed4a8;
+      background: rgba(126, 188, 137, 0.14);
+      border: 1px solid rgba(126, 188, 137, 0.28);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .anchor-swap-row {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .anchor-mute-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      color: #7d8391;
+      cursor: pointer;
+      padding: 0 9px;
+      font-size: 14px;
+      transition: background 140ms, color 140ms;
+    }
+
+    .anchor-mute-btn:hover {
+      background: rgba(219, 124, 110, 0.14);
+      color: #ebb0a7;
+      border-color: rgba(219, 124, 110, 0.35);
     }
 
     .anchor-swap-arrow {
@@ -529,14 +565,20 @@
     const swapsHtml = swaps
       .map(
         (s, idx) => `
-        <button class="anchor-swap-btn" data-swap-idx="${idx}">
-          <span class="anchor-swap-icon">${escapeHtml(s.pillarIcon || "✨")}</span>
-          <span class="anchor-swap-body">
-            <div class="anchor-swap-title">${escapeHtml(s.label)}</div>
-            <div class="anchor-swap-meta">${escapeHtml(s.pillarName)} · ~${escapeHtml(s.durationMin)}m${s.type === "focus" ? " · Focus Sanctuary" : ""}</div>
-          </span>
-          <span class="anchor-swap-arrow">→</span>
-        </button>
+        <div class="anchor-swap-row" data-swap-row="${idx}">
+          <button class="anchor-swap-btn" data-swap-idx="${idx}">
+            <span class="anchor-swap-icon">${escapeHtml(s.pillarIcon || "✨")}</span>
+            <span class="anchor-swap-body">
+              <div class="anchor-swap-title">${escapeHtml(s.label)}</div>
+              <div class="anchor-swap-meta">
+                ${s.learned ? `<span class="anchor-learned-tag">Learned</span>` : ""}
+                <span>${escapeHtml(s.learned ? (s.learnedReason || s.pillarName) : `${s.pillarName} · ~${s.durationMin}m${s.type === "focus" ? " · Focus Sanctuary" : ""}`)}</span>
+              </div>
+            </span>
+            <span class="anchor-swap-arrow">→</span>
+          </button>
+          ${s.learned ? `<button class="anchor-mute-btn" data-mute-idx="${idx}" title="Not a goal — don't suggest this again">×</button>` : ""}
+        </div>
       `
       )
       .join("");
@@ -595,6 +637,18 @@
         const idx = Number(btn.getAttribute("data-swap-idx"));
         const chosen = swaps[idx];
         if (chosen) handlers.onAcceptSwap?.(chosen);
+      });
+    });
+
+    // Bind 1-click "Not a goal" feedback for learned swaps
+    mount.querySelectorAll("[data-mute-idx]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.getAttribute("data-mute-idx"));
+        const chosen = swaps[idx];
+        if (!chosen) return;
+        const row = mount.querySelector(`[data-swap-row="${idx}"]`);
+        if (row) row.remove();
+        await handlers.onMuteLearned?.(chosen);
       });
     });
 

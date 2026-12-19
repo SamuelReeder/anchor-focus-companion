@@ -36,6 +36,8 @@ export async function loadAllState() {
   const key = todayKey();
   if (!memory.days) memory.days = {};
   if (!memory.days[key]) memory.days[key] = createEmptyDayStats(key);
+  if (!memory.learned) memory.learned = deepClone(DEFAULT_MEMORY.learned);
+  memory.learned = { ...deepClone(DEFAULT_MEMORY.learned), ...memory.learned };
 
   // Reset daily intention if from a previous day (keep history clean)
   if (profile.dailyIntentionDate && profile.dailyIntentionDate !== key) {

@@ -88,7 +88,9 @@ async function loadPopup() {
       <span class="swap-go">→</span>
     `;
     btn.querySelector(".swap-name").textContent = swap.label;
-    btn.querySelector(".swap-meta").textContent = `${swap.pillarName} · ~${swap.durationMin}m`;
+    btn.querySelector(".swap-meta").textContent = swap.learned
+      ? `Learned · ${swap.learnedReason || swap.pillarName}`
+      : `${swap.pillarName} · ~${swap.durationMin}m`;
     btn.addEventListener("click", async () => {
       const replaceCurrent = currentTabStatus?.status === "monitored";
       await ext.runtime.sendMessage({

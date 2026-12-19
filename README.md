@@ -8,6 +8,7 @@ Instead of a robotic *"Your 5 minutes are up!"* blocker, Anchor pays attention t
 
 ## What Makes Anchor Different
 
+- **Learns what you want to do automatically (zero manual setup)** — Anchor quietly observes the non-distracting things you actually spend focused time on (GitHub repos, Lichess training, AI Studio, articles, courses, docs — plus an optional local 14-day history bootstrap on install) and automatically builds personalized 1-click swaps, learns your time-of-day rhythms, discovers new interests (languages, music, writing, design, etc.), and expands your aligned YouTube keywords. Click **× ("Not a goal")** on any learned suggestion to refine it in one tap.
 - **Brief intentional visits are fine** — Anchor uses an escalating companion rhythm instead of insta-blocking:
   1. **Grace window** — totally invisible while you take a quick check.
   2. **Stage 1 (Subtle corner pill)** — gentle check-in where you can declare a quick 3-minute reason (e.g. *"replying to 1 DM"*) or jump straight into a 1-click swap.

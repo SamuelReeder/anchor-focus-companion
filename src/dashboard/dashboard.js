@@ -3,6 +3,7 @@ import { AI_PROVIDER_DEFAULTS, todayKey } from "../shared/defaults.js";
 import { exportAllData, importAllData, saveMemory } from "../shared/storage.js";
 
 let appState = null;
+let learnedSummary = null;
 let selectedVoice = "honest_friend";
 
 // Focus Sanctuary timer state
@@ -45,6 +46,7 @@ async function refreshState() {
   const res = await ext.runtime.sendMessage({ type: "GET_STATE" });
   if (!res?.state) return;
   appState = res.state;
+  learnedSummary = res.learnedSummary || null;
   renderAll();
 }
 
@@ -160,6 +162,68 @@ function renderAll() {
 
   // Memory notes
   renderMemoryNotes(memory.personalNotes || []);
+
+  // What Anchor Learned Automatically
+  $("set-passive-learning").checked = settings.passiveLearningEnabled !== false;
+  renderLearnedPanel(learnedSummary);
+}
+
+function renderLearnedPanel(summary) {
+  const topicsEl = $("learned-topics-row");
+  const listEl = $("learned-destinations-list");
+  const subEl = $("learned-subtitle");
+  topicsEl.innerHTML = "";
+  listEl.innerHTML = "";
+
+  if (!summary) return;
+
+  const kwCount = summary.autoKeywordsCount || 0;
+  subEl.textContent = kwCount > 0
+    ? `Anchor passively learned ${summary.topDestinations?.length || 0} active destinations and ${kwCount} aligned YouTube/learning keywords from your browsing (100% local).`
+    : "Anchor quietly learns what you spend focused time on — no manual setup needed. Everything stays 100% local in your browser.";
+
+  for (const t of summary.topTopics || []) {
+    const mins = Math.max(1, Math.round((t.totalSec || 0) / 60));
+    const chip = document.createElement("span");
+    chip.className = "topic-chip";
+    chip.textContent = `${t.icon || "✨"} ${t.name} · ~${mins}m`;
+    topicsEl.appendChild(chip);
+  }
+
+  if (!summary.topDestinations?.length) {
+    listEl.innerHTML = `<div class="empty-state">Browse normally (or click "Scan 14-Day History") and Anchor will automatically learn the projects, books, chess boards, and docs you actually care about.</div>`;
+    return;
+  }
+
+  for (const d of summary.topDestinations.slice(0, 8)) {
+    const mins = Math.max(1, Math.round((d.totalSec || 0) / 60));
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `
+      <div style="min-width:0;">
+        <div><strong>${escapeHtml(d.icon || "🧭")} ${escapeHtml(d.title)}</strong></div>
+        <div class="muted-sm">${escapeHtml(d.topicName)} · ${escapeHtml(d.domain)} · ~${mins}m observed</div>
+      </div>
+      <div class="dest-actions">
+        <button class="btn btn-ghost ${d.pinned ? "pin-active" : ""}" data-pin="${escapeAttr(d.key)}" style="padding:5px 9px; font-size:12px;">${d.pinned ? "★ Pinned" : "☆ Pin"}</button>
+        <button class="btn btn-danger-ghost" data-hide="${escapeAttr(d.key)}" data-domain="${escapeAttr(d.domain)}">Not a goal</button>
+      </div>
+    `;
+
+    row.querySelector("[data-pin]").addEventListener("click", async () => {
+      await ext.runtime.sendMessage({ type: "TOGGLE_PIN_LEARNED", key: d.key });
+      await refreshState();
+      showToast(d.pinned ? "Unpinned destination" : "Pinned as priority swap!");
+    });
+
+    row.querySelector("[data-hide]").addEventListener("click", async () => {
+      await ext.runtime.sendMessage({ type: "MUTE_LEARNED", key: d.key, domain: d.domain, muteEntireDomain: false });
+      await refreshState();
+      showToast("Got it — Anchor won't suggest that again");
+    });
+
+    listEl.appendChild(row);
+  }
 }
 
 function renderPillars(pillars) {
@@ -377,6 +441,34 @@ $("btn-add-site").addEventListener("click", async () => {
   $("new-site-label").value = "";
   renderSites(appState.sites);
   showToast(`Now monitoring ${rawDomain}`);
+});
+
+// Passive learning toggle & 14-day history rescan
+$("set-passive-learning").addEventListener("change", async () => {
+  const enabled = $("set-passive-learning").checked;
+  await ext.runtime.sendMessage({
+    type: "UPDATE_SETTINGS",
+    patch: { passiveLearningEnabled: enabled }
+  });
+  showToast(enabled ? "Passive organic learning enabled" : "Passive learning paused");
+});
+
+$("btn-rescan-history").addEventListener("click", async () => {
+  const btn = $("btn-rescan-history");
+  btn.disabled = true;
+  btn.textContent = "Scanning…";
+  try {
+    const res = await ext.runtime.sendMessage({ type: "RESCAN_HISTORY" });
+    await refreshState();
+    if (res?.ok) {
+      showToast(`Learned ${res.destinationsCount || 0} active destinations from your recent history!`);
+    } else {
+      showToast(`History scan unavailable: ${res?.error || "permission needed"}`);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Scan 14-Day History";
+  }
 });
 
 // Profile save

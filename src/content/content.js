@@ -29,6 +29,8 @@
     classification: null,
     activeSec: 0,
     heartbeatBufferSec: 0,
+    passiveDwellSec: 0,
+    passivePingSentForUrl: false,
     lastActivityAt: Date.now(),
     scrollDistancePx: 0,
     scrollBursts: 0,
@@ -148,6 +150,14 @@
             replaceTab: true
           });
         },
+        onMuteLearned: async (swap) => {
+          await sendMsg({
+            type: "MUTE_LEARNED",
+            key: swap.learnedKey,
+            domain: swap.domain,
+            muteEntireDomain: false
+          });
+        },
         onReflect: (text) =>
           sendMsg({
             type: "USER_REFLECTION",
@@ -169,13 +179,35 @@
 
   function tick() {
     const c = state.classification;
-    if (!c || (c.status !== "monitored" && c.status !== "aligned")) return;
+    if (!c) return;
     if (document.visibilityState !== "visible") return;
 
     const idleMs = Date.now() - state.lastActivityAt;
     // Count active time if interacting recently (or watching a video on YouTube)
     const isWatchingVideo = c.domain === "youtube.com" && location.pathname.startsWith("/watch");
-    if (idleMs > 40000 && !isWatchingVideo) return;
+    if (idleMs > 45000 && !isWatchingVideo) return;
+
+    // Passive organic learning on non-monitored / aligned pages (every 45s of genuine dwell!)
+    if ((c.status === "neutral" || c.status === "aligned") && c.settings?.passiveLearningEnabled !== false) {
+      state.passiveDwellSec += 1;
+      if (state.passiveDwellSec >= 45) {
+        const dur = state.passiveDwellSec;
+        state.passiveDwellSec = 0;
+        const isFirstPing = !state.passivePingSentForUrl;
+        state.passivePingSentForUrl = true;
+        sendMsg({
+          type: "OBSERVE_ACTIVITY",
+          url: location.href,
+          title: document.title,
+          channel: extractYouTubeChannel(),
+          durationSec: dur,
+          isFirstPing,
+          isAlignedYouTube: c.status === "aligned" && c.domain === "youtube.com"
+        });
+      }
+    }
+
+    if (c.status !== "monitored" && c.status !== "aligned") return;
 
     state.activeSec += 1;
     state.heartbeatBufferSec += 1;
@@ -280,6 +312,21 @@
       }
     } else if (res.status === "aligned") {
       window.__ANCHOR_OVERLAY__?.clear();
+      if (isNavigation) {
+        state.passiveDwellSec = 0;
+        state.passivePingSentForUrl = false;
+      }
+      attachActivityListeners();
+      ensureTicker();
+    } else if (res.status === "neutral" && res.settings?.passiveLearningEnabled !== false) {
+      window.__ANCHOR_OVERLAY__?.clear();
+      if (isNavigation) {
+        state.passiveDwellSec = 0;
+        state.passivePingSentForUrl = false;
+      }
+      // Minimal passive activity listener so Anchor can organically learn focused browsing
+      window.addEventListener("pointerdown", recordActivity, { passive: true });
+      window.addEventListener("keydown", recordActivity, { passive: true });
       ensureTicker();
     } else {
       window.__ANCHOR_OVERLAY__?.clear();
