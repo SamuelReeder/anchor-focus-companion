@@ -10,66 +10,51 @@
   <div class="popup">
     <header class="header">
       <div class="brand">
-        <span class="brand-mark">⚓</span>
-        <div>
-          <div class="brand-name">Anchor</div>
-          <div class="brand-sub" id="status-sub">Personal focus companion</div>
-        </div>
+        <svg class="brand-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="5.5" r="2.2"/>
+          <line x1="12" y1="7.7" x2="12" y2="19.5"/>
+          <line x1="8" y1="11" x2="16" y2="11"/>
+          <path d="M5.5 14.5a6.5 6.5 0 0 0 13 0"/>
+        </svg>
+        <span class="brand-name">Anchor</span>
       </div>
-      <button class="icon-btn" id="btn-open-hub" title="Open full dashboard">Hub ↗</button>
+      <div class="header-right">
+        <button class="nudge-pill" id="btn-nudge-now" style="display:none;" title="Open check-in now">Nudge</button>
+        <button class="link-btn" id="btn-open-hub">Open Hub ↗</button>
+      </div>
     </header>
 
-    <section class="tab-pill" id="tab-status-card">
+    <div class="status-line">
       <span class="status-dot" id="tab-dot"></span>
-      <div class="tab-info">
-        <div class="tab-title" id="tab-title">Checking current tab…</div>
-        <div class="tab-detail" id="tab-detail"></div>
-      </div>
-      <button class="mini-btn" id="btn-nudge-now" style="display:none;" title="Trigger companion check-in now">Nudge</button>
-    </section>
+      <span class="status-title" id="tab-title">Checking tab…</span>
+      <span class="status-detail" id="tab-detail"></span>
+    </div>
 
-    <section class="section">
-      <label class="label" for="intention-input">Today's intention</label>
-      <div class="intention-row">
-        <input
-          id="intention-input"
-          class="input"
-          type="text"
-          placeholder="One thing you'd feel good finishing today…"
-          maxlength="120"
-        />
-        <button class="save-btn" id="btn-save-intention">Save</button>
-      </div>
-      <div class="saved-hint" id="intention-hint"></div>
-    </section>
+    <div class="stats-strip">
+      <span><strong id="stat-redirects">0</strong> redirects</span>
+      <span class="sep">·</span>
+      <span><strong id="stat-reclaimed">0m</strong> reclaimed</span>
+      <span class="sep">·</span>
+      <span><strong id="stat-streak">0d</strong> streak</span>
+    </div>
 
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-val" id="stat-redirects">0</div>
-        <div class="stat-lbl">Redirects</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-val" id="stat-reclaimed">0m</div>
-        <div class="stat-lbl">Reclaimed</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-val" id="stat-streak">0d</div>
-        <div class="stat-lbl">Streak</div>
-      </div>
-    </section>
+    <div class="intention-wrap">
+      <input
+        id="intention-input"
+        class="input"
+        type="text"
+        placeholder="Today's focus (press Enter)…"
+        maxlength="120"
+      />
+      <span class="saved-dot" id="intention-hint"></span>
+    </div>
 
-    <section class="section">
-      <div class="section-row">
-        <span class="label">Jump into something real</span>
-        <span class="ai-badge" id="ai-mode-badge">Local Coach</span>
-      </div>
-      <div class="swaps-list" id="swaps-list"></div>
-    </section>
+    <div class="swaps-card" id="swaps-list"></div>
 
     <footer class="footer">
-      <button class="footer-btn" id="btn-pause">Pause 15m</button>
-      <button class="footer-btn" id="btn-sanctuary">Focus Sanctuary</button>
-      <button class="footer-btn" id="btn-settings">Settings</button>
+      <button class="link-btn" id="btn-pause">Pause 15m</button>
+      <button class="link-btn" id="btn-sanctuary">Focus timer</button>
+      <button class="link-btn" id="btn-settings">Settings</button>
     </footer>
   </div>
 

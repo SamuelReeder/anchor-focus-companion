@@ -471,6 +471,29 @@ $("btn-rescan-history").addEventListener("click", async () => {
   }
 });
 
+// Inline daily intention auto-save on Enter or blur
+async function saveDailyIntentionInline() {
+  const val = $("prof-intention").value.trim();
+  if (appState && val === (appState.profile.dailyIntention || "")) return;
+  await ext.runtime.sendMessage({
+    type: "UPDATE_PROFILE",
+    patch: {
+      dailyIntention: val,
+      dailyIntentionDate: todayKey()
+    }
+  });
+  if (appState) appState.profile.dailyIntention = val;
+  showToast(val ? "Today's focus saved" : "Cleared today's focus");
+}
+
+$("prof-intention").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    saveDailyIntentionInline();
+    e.target.blur();
+  }
+});
+$("prof-intention").addEventListener("blur", saveDailyIntentionInline);
+
 // Profile save
 $("btn-save-profile").addEventListener("click", async () => {
   await ext.runtime.sendMessage({

@@ -15,37 +15,25 @@ async function loadPopup() {
   currentState = res.state;
   currentTabStatus = res.activeTabStatus;
 
-  const { profile, settings, ai, memory } = currentState;
-  const key = todayKey();
-  const today = memory.days?.[key] || { redirects: 0, reclaimedMin: 0 };
+  const { profile, settings, memory } = currentState;
+  const today = memory.days?.[todayKey()] || { redirects: 0, reclaimedMin: 0 };
 
-  // Daily intention
   $("intention-input").value = profile.dailyIntention || "";
-
-  // Stats
   $("stat-redirects").textContent = String(today.redirects || 0);
   $("stat-reclaimed").textContent = `${today.reclaimedMin || 0}m`;
   $("stat-streak").textContent = `${memory.streakDays || 0}d`;
 
-  // AI badge
-  const aiActive = ai.enabled && (ai.provider === "ollama" || Boolean(ai.apiKey));
-  $("ai-mode-badge").textContent = aiActive ? `Live AI · ${ai.provider}` : "Local Coach";
-
-  // Pause state
   const isPaused = settings.pauseUntil && Date.now() < settings.pauseUntil;
   const pauseBtn = $("btn-pause");
   if (isPaused) {
     const minsLeft = Math.max(1, Math.ceil((settings.pauseUntil - Date.now()) / 60000));
     pauseBtn.textContent = `Resume (${minsLeft}m)`;
     pauseBtn.classList.add("paused-active");
-    $("status-sub").textContent = `Paused for ${minsLeft}m`;
   } else {
     pauseBtn.textContent = "Pause 15m";
     pauseBtn.classList.remove("paused-active");
-    $("status-sub").textContent = profile.name ? `Rooting for you, ${profile.name}` : "Working toward your goals";
   }
 
-  // Current tab status
   const dot = $("tab-dot");
   const titleEl = $("tab-title");
   const detailEl = $("tab-detail");
@@ -56,31 +44,30 @@ async function loadPopup() {
 
   if (isPaused) {
     dot.classList.add("paused");
-    titleEl.textContent = "Anchor is paused";
-    detailEl.textContent = "Enjoy your intentional break";
+    titleEl.textContent = "Paused";
+    detailEl.textContent = "Intentional break";
   } else if (currentTabStatus?.status === "aligned") {
     dot.classList.add("aligned");
-    titleEl.textContent = `Aligned · ${currentTabStatus.pillarName || "Productive"}`;
-    detailEl.textContent = currentTabStatus.reason || "Staying out of your way — keep going";
+    titleEl.textContent = currentTabStatus.pillarName || "Aligned";
+    detailEl.textContent = "In flow";
   } else if (currentTabStatus?.status === "monitored") {
     dot.classList.add("monitored");
     const mins = Math.max(0, Math.round((currentTabStatus.activeSec || 0) / 60));
-    titleEl.textContent = `Watching ${currentTabStatus.siteLabel || currentTabStatus.domain}`;
-    detailEl.textContent = mins > 0 ? `${mins}m active here · gentle nudges armed` : "Brief visit is fine · watching for drift";
+    titleEl.textContent = currentTabStatus.siteLabel || currentTabStatus.domain;
+    detailEl.textContent = mins > 0 ? `${mins}m` : "Watching";
     nudgeBtn.style.display = "inline-block";
   } else {
     titleEl.textContent = "Quiet on this tab";
-    detailEl.textContent = "Active on X, Shorts, Instagram, Reddit & more";
+    detailEl.textContent = "Auto-learning";
   }
 
-  // Render quick swaps
   const list = $("swaps-list");
   list.innerHTML = "";
   for (const swap of (res.topSwaps || []).slice(0, 3)) {
     const btn = document.createElement("button");
     btn.className = "swap-item";
     btn.innerHTML = `
-      <span class="swap-icon">${swap.pillarIcon || "✨"}</span>
+      <span class="swap-icon">${swap.pillarIcon || "•"}</span>
       <span class="swap-text">
         <div class="swap-name"></div>
         <div class="swap-meta"></div>
@@ -89,14 +76,14 @@ async function loadPopup() {
     `;
     btn.querySelector(".swap-name").textContent = swap.label;
     btn.querySelector(".swap-meta").textContent = swap.learned
-      ? `Learned · ${swap.learnedReason || swap.pillarName}`
-      : `${swap.pillarName} · ~${swap.durationMin}m`;
+      ? (swap.learnedReason || swap.pillarName)
+      : `${swap.pillarName} · ${swap.durationMin}m`;
     btn.addEventListener("click", async () => {
       const replaceCurrent = currentTabStatus?.status === "monitored";
       await ext.runtime.sendMessage({
         type: "ACCEPT_SWAP",
         action: swap,
-        fromSite: replaceCurrent ? (currentTabStatus.siteLabel || "Distracting tab") : "Anchor Popup",
+        fromSite: replaceCurrent ? (currentTabStatus.siteLabel || "Distracting tab") : "Anchor",
         tabId: replaceCurrent ? currentTabStatus.tabId : undefined,
         replaceTab: replaceCurrent
       });
@@ -108,6 +95,7 @@ async function loadPopup() {
 
 async function saveIntention() {
   const val = $("intention-input").value.trim();
+  if (currentState && val === (currentState.profile.dailyIntention || "")) return;
   await ext.runtime.sendMessage({
     type: "UPDATE_PROFILE",
     patch: {
@@ -115,17 +103,21 @@ async function saveIntention() {
       dailyIntentionDate: todayKey()
     }
   });
+  if (currentState) currentState.profile.dailyIntention = val;
   const hint = $("intention-hint");
-  hint.textContent = val ? "Saved — Anchor will weave this into today's nudges." : "Cleared today's intention.";
+  hint.textContent = "✓";
   setTimeout(() => {
     hint.textContent = "";
-  }, 2600);
+  }, 1800);
 }
 
-$("btn-save-intention").addEventListener("click", saveIntention);
 $("intention-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") saveIntention();
+  if (e.key === "Enter") {
+    saveIntention();
+    e.target.blur();
+  }
 });
+$("intention-input").addEventListener("blur", saveIntention);
 
 $("btn-pause").addEventListener("click", async () => {
   const isPaused = currentState?.settings?.pauseUntil && Date.now() < currentState.settings.pauseUntil;
